@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 可爱粉色主题 -->
+    <style name="Theme.Bean" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FFFF6B9D</item>
+        <item name="android:navigationBarColor">#FFFFF5F5</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

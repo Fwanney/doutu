@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">拼豆图纸生成器</string>
+    <string name="app_subtitle">一张照片 → 一份完整制作方案</string>
+    <string name="home_title">拼豆图纸生成器</string>
+    <string name="home_subtitle">将照片变成拼豆艺术品</string>
+    <string name="btn_start">开始创作</string>
+    <string name="btn_upload">选择图片</string>
+    <string name="btn_next">下一步</string>
+    <string name="btn_export">导出图纸</string>
+    <string name="btn_back">返回</string>
+    <string name="upload_title">选择图片</string>
+    <string name="upload_camera">拍照</string>
+    <string name="upload_gallery">相册</string>
+    <string name="settings_title">设置参数</string>
+    <string name="preview_title">图纸预览</string>
+    <string name="export_title">导出图纸</string>
+    <string name="loading">正在生成图纸...</string>
+    <string name="error_generate_failed">生成失败，请重试</string>
+</resources>

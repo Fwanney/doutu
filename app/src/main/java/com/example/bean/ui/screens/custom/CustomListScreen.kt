@@ -23,15 +23,20 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,12 +62,13 @@ import com.example.bean.ui.theme.*
  */
 @Composable
 fun CustomListScreen(
-    onNavigateToCustomDesign: () -> Unit,
+    onNavigateToCustomDesign: (Int, Int) -> Unit,
     onNavigateToPatternDetail: (String) -> Unit
 ) {
     val context = LocalContext.current
     val storage = remember { PatternStorage.getInstance(context) }
     var customPatterns by remember { mutableStateOf<List<PatternEntity>>(emptyList()) }
+    var showSizeDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         customPatterns = storage.getCustomPatterns()
@@ -153,9 +159,9 @@ fun CustomListScreen(
             }
         }
 
-        // 浮动按钮
+        // 浮动按钮（点击后弹出尺寸选择对话框）
         FloatingActionButton(
-            onClick = onNavigateToCustomDesign,
+            onClick = { showSizeDialog = true },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(24.dp),
@@ -168,6 +174,105 @@ fun CustomListScreen(
             )
         }
     }
+
+    // 尺寸选择对话框
+    if (showSizeDialog) {
+        CustomSizeDialog(
+            onConfirm = { width, height ->
+                showSizeDialog = false
+                onNavigateToCustomDesign(width, height)
+            },
+            onDismiss = { showSizeDialog = false }
+        )
+    }
+}
+
+/**
+ * 自定义尺寸对话框
+ */
+@Composable
+private fun CustomSizeDialog(
+    onConfirm: (Int, Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var width by remember { mutableFloatStateOf(29f) }
+    var height by remember { mutableFloatStateOf(29f) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "设置画布大小",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = OxfordBlue
+            )
+        },
+        text = {
+            Column {
+                Text(
+                    text = "选择自定义图纸的大小",
+                    fontSize = 14.sp,
+                    color = TextSlate,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                Text(
+                    text = "宽度: ${width.toInt()} 颗豆子",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextCharcoal
+                )
+                Slider(
+                    value = width,
+                    onValueChange = { width = it },
+                    valueRange = 5f..100f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = OxfordBlue,
+                        activeTrackColor = OxfordBlueLight
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "高度: ${height.toInt()} 颗豆子",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextCharcoal
+                )
+                Slider(
+                    value = height,
+                    onValueChange = { height = it },
+                    valueRange = 5f..100f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = SageGreen,
+                        activeTrackColor = SageGreenLight
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "总计: ${width.toInt() * height.toInt()} 颗豆子",
+                    fontSize = 14.sp,
+                    color = TextSlate
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(width.toInt(), height.toInt()) }) {
+                Text("开始创作", color = OxfordBlue, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("取消", color = TextSlate)
+            }
+        },
+        containerColor = Color.White,
+        shape = RoundedCornerShape(16.dp)
+    )
 }
 
 /**

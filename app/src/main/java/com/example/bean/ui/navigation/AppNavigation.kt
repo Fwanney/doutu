@@ -109,8 +109,8 @@ fun MainNavigation() {
             // 自制列表
             composable(Routes.CUSTOM_LIST) {
                 CustomListScreen(
-                    onNavigateToCustomDesign = {
-                        navController.navigate("custom_design/29/29")
+                    onNavigateToCustomDesign = { width, height ->
+                        navController.navigate("custom_design/$width/$height")
                     },
                     onNavigateToPatternDetail = { patternId ->
                         navController.navigate("pattern_detail/$patternId")

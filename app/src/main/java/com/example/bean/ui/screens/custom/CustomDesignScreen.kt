@@ -4,7 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,12 +47,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bean.data.local.PatternStorage
@@ -59,7 +58,6 @@ import com.example.bean.data.palette.ArtkalPalette
 import com.example.bean.domain.model.Pattern
 import com.example.bean.ui.components.CuteGradientButton
 import com.example.bean.ui.theme.*
-import kotlin.math.roundToInt
 
 /**
  * 自定义设计页面
@@ -76,37 +74,50 @@ fun CustomDesignScreen(
     val storage = remember { PatternStorage.getInstance(context) }
     val artkalPalette = remember { ArtkalPalette.palette }
 
-    // 网格数据，默认使用白色
+    // 网格数据
     val grid = remember {
         Array(height) { Array(width) { "H02" } }.map { it.toMutableList() }.toMutableList()
     }
 
-    var selectedColorId by remember { mutableStateOf("H07") } // 默认选中黑色
+    var selectedColorId by remember { mutableStateOf("H07") }
     var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
     var showColorPicker by remember { mutableStateOf(false) }
-    var selectedSeries by remember { mutableStateOf<String?>(null) }
-    var searchQuery by remember { mutableStateOf("") }
     var patternName by remember { mutableStateOf("我的拼豆图") }
     var showNameDialog by remember { mutableStateOf(false) }
-
-    // 筛选颜色
-    val filteredColors = remember(selectedSeries, searchQuery) {
-        var colors = artkalPalette.colors
-        if (selectedSeries != null) {
-            colors = colors.filter { it.id.startsWith(selectedSeries!!) }
-        }
-        if (searchQuery.isNotEmpty()) {
-            colors = colors.filter {
-                it.name.contains(searchQuery, ignoreCase = true) ||
-                it.id.contains(searchQuery, ignoreCase = true)
-            }
-        }
-        colors
-    }
+    var redrawTrigger by remember { mutableStateOf(0) }
 
     val selectedColor = remember(selectedColorId) {
         artkalPalette.findColorById(selectedColorId)
+    }
+
+    // 保存图纸
+    fun savePattern() {
+        val stats = mutableMapOf<String, Int>()
+        grid.flatten().groupBy { it }.forEach { (color, list) ->
+            stats[color] = list.size
+        }
+
+        val pattern = Pattern(
+            width = width,
+            height = height,
+            grid = grid.map { it.toList() },
+            colorStats = stats
+        )
+
+        val previewBitmap = com.example.bean.util.ExportUtil.createPatternBitmap(
+            pattern, artkalPalette, 10, false
+        )
+
+        val patternId = storage.savePattern(
+            pattern = pattern,
+            name = patternName,
+            previewBitmap = previewBitmap,
+            isCustom = true
+        )
+
+        onNavigateToPreview(patternId)
     }
 
     Box(
@@ -174,29 +185,95 @@ fun CustomDesignScreen(
                 }
             }
 
+            // 颜色选择栏
+            EditColorBar(
+                selectedColorId = selectedColorId,
+                onColorSelectClick = { showColorPicker = true }
+            )
+
             // 画布区域
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .background(Color(0xFFF5F5F5))
                     .pointerInput(Unit) {
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            scale = (scale * zoom).coerceIn(0.5f, 5f)
-                            offset += pan
+                        awaitEachGesture {
+                            val firstDown = awaitFirstDown()
+                            val firstDownPos = firstDown.position
+
+                            var isZooming = false
+                            var pastTouchSlop = false
+                            val touchSlop = viewConfiguration.touchSlop
+
+                            do {
+                                val event = awaitPointerEvent()
+
+                                if (event.changes.size > 1) {
+                                    isZooming = true
+                                    val zoom = event.calculateZoom()
+                                    scale = (scale * zoom).coerceIn(0.5f, 3f)
+
+                                    event.changes.forEach { change ->
+                                        val delta = change.position - change.previousPosition
+                                        offsetX += delta.x
+                                        offsetY += delta.y
+                                    }
+                                } else {
+                                    val change = event.changes.firstOrNull()
+                                    if (change != null) {
+                                        val delta = change.position - firstDownPos
+                                        if (!pastTouchSlop) {
+                                            pastTouchSlop = delta.getDistance() > touchSlop
+                                        }
+                                    }
+                                }
+
+                                event.changes.forEach { it.consume() }
+                            } while (event.changes.any { it.pressed })
+
+                            // 单击上色
+                            if (!isZooming && !pastTouchSlop) {
+                                val maxCellWidth = size.width.toFloat() / width
+                                val maxCellHeight = size.height.toFloat() / height
+                                val baseCellSize = minOf(maxCellWidth, maxCellHeight, 30f)
+                                val cellSizePx = baseCellSize * scale
+
+                                val gridWidth = width * cellSizePx
+                                val gridHeight = height * cellSizePx
+
+                                val startX = (size.width - gridWidth) / 2 + offsetX
+                                val startY = (size.height - gridHeight) / 2 + offsetY
+
+                                val x = ((firstDownPos.x - startX) / cellSizePx).toInt()
+                                val y = ((firstDownPos.y - startY) / cellSizePx).toInt()
+
+                                if (x in 0 until width && y in 0 until height) {
+                                    if (grid[y][x] == selectedColorId) {
+                                        grid[y][x] = "H02"
+                                    } else {
+                                        grid[y][x] = selectedColorId
+                                    }
+                                    redrawTrigger++
+                                }
+                            }
                         }
                     }
             ) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
-                ) {
-                    val cellSizePx = 20f * scale
+                val currentTrigger = redrawTrigger
+
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    // 自适应格子大小
+                    val maxCellWidth = size.width / width
+                    val maxCellHeight = size.height / height
+                    val baseCellSize = minOf(maxCellWidth, maxCellHeight, 30f)
+                    val cellSizePx = baseCellSize * scale
+
                     val gridWidth = width * cellSizePx
                     val gridHeight = height * cellSizePx
 
-                    val startX = (size.width - gridWidth) / 2
-                    val startY = (size.height - gridHeight) / 2
+                    val startX = (size.width - gridWidth) / 2 + offsetX
+                    val startY = (size.height - gridHeight) / 2 + offsetY
 
                     // 绘制背景
                     drawRect(
@@ -221,12 +298,12 @@ fun CustomDesignScreen(
 
                             drawRect(
                                 color = cellColor,
-                                topLeft = Offset(cellX + 1, cellY + 1),
-                                size = Size(cellSizePx - 2, cellSizePx - 2)
+                                topLeft = Offset(cellX + 0.5f, cellY + 0.5f),
+                                size = Size(cellSizePx - 1, cellSizePx - 1)
                             )
 
                             // 绘制色号
-                            if (cellSizePx > 20) {
+                            if (cellSizePx > 18) {
                                 val displayId = ArtkalPalette.formatColorId(colorId)
                                 drawContext.canvas.nativeCanvas.apply {
                                     val paint = android.graphics.Paint().apply {
@@ -235,14 +312,14 @@ fun CustomDesignScreen(
                                         } else {
                                             android.graphics.Color.WHITE
                                         }
-                                        textSize = cellSizePx * 0.3f
+                                        textSize = cellSizePx * 0.35f
                                         textAlign = android.graphics.Paint.Align.CENTER
                                         isAntiAlias = true
                                     }
                                     drawText(
                                         displayId,
                                         cellX + cellSizePx / 2,
-                                        cellY + cellSizePx / 2 + cellSizePx * 0.1f,
+                                        cellY + cellSizePx / 2 + cellSizePx * 0.12f,
                                         paint
                                     )
                                 }
@@ -253,7 +330,7 @@ fun CustomDesignScreen(
                     // 绘制网格线
                     val gridPaint = android.graphics.Paint().apply {
                         color = android.graphics.Color.parseColor("#E0E0E0")
-                        strokeWidth = 1f
+                        strokeWidth = 0.5f
                         style = android.graphics.Paint.Style.STROKE
                     }
 
@@ -268,13 +345,6 @@ fun CustomDesignScreen(
                         }
                     }
                 }
-
-                // 点击检测层
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable { /* 处理点击事件，需要计算坐标 */ }
-                )
             }
 
             // 底部操作栏
@@ -295,79 +365,105 @@ fun CustomDesignScreen(
                 Box(modifier = Modifier.weight(1f)) {
                     CuteGradientButton(
                         text = "保存图纸 ✅",
-                        onClick = {
-                            // 保存自定义图纸
-                            val stats = mutableMapOf<String, Int>()
-                            grid.flatten().groupBy { it }.forEach { (color, list) ->
-                                stats[color] = list.size
-                            }
-
-                            val pattern = Pattern(
-                                width = width,
-                                height = height,
-                                grid = grid.map { it.toList() },
-                                colorStats = stats
-                            )
-
-                            val patternId = storage.savePattern(
-                                pattern = pattern,
-                                name = patternName,
-                                isCustom = true
-                            )
-
-                            onNavigateToPreview(patternId)
-                        },
+                        onClick = { savePattern() },
                         gradient = GradientOxford
                     )
                 }
             }
         }
-    }
 
-    // 颜色选择器对话框
-    if (showColorPicker) {
-        ColorPickerDialog(
-            artkalPalette = artkalPalette,
-            filteredColors = filteredColors,
-            selectedColorId = selectedColorId,
-            selectedSeries = selectedSeries,
-            searchQuery = searchQuery,
-            onSearchQueryChange = { searchQuery = it },
-            onSeriesSelected = { selectedSeries = it },
-            onColorSelected = { colorId ->
-                selectedColorId = colorId
-                showColorPicker = false
-            },
-            onDismiss = { showColorPicker = false }
-        )
-    }
+        // 颜色选择器对话框
+        if (showColorPicker) {
+            PersistentColorPickerDialog(
+                artkalPalette = artkalPalette,
+                selectedColorId = selectedColorId,
+                onColorSelected = { colorId ->
+                    selectedColorId = colorId
+                },
+                onDismiss = { showColorPicker = false }
+            )
+        }
 
-    // 名称编辑对话框
-    if (showNameDialog) {
-        NameEditDialog(
-            currentName = patternName,
-            onNameChanged = { patternName = it },
-            onDismiss = { showNameDialog = false }
-        )
+        // 名称编辑对话框
+        if (showNameDialog) {
+            NameEditDialog(
+                currentName = patternName,
+                onNameChanged = { patternName = it },
+                onDismiss = { showNameDialog = false }
+            )
+        }
     }
 }
 
 /**
- * 颜色选择器对话框
+ * 编辑模式下的颜色选择栏
+ */
+@Composable
+private fun EditColorBar(
+    selectedColorId: String,
+    onColorSelectClick: () -> Unit
+) {
+    val selectedColor = ArtkalPalette.palette.findColorById(selectedColorId)
+    val chipColor = try {
+        Color(android.graphics.Color.parseColor(selectedColor?.hex ?: "#000000"))
+    } catch (e: Exception) {
+        Color.Black
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "当前颜色：",
+            fontSize = 14.sp,
+            color = TextCharcoal
+        )
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(chipColor)
+                .border(2.dp, OxfordBlue, RoundedCornerShape(6.dp))
+        )
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Text(
+            text = "${ArtkalPalette.formatColorId(selectedColorId)} ${selectedColor?.name ?: ""}",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = TextCharcoal
+        )
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        TextButton(onClick = onColorSelectClick) {
+            Text("更换颜色", color = OxfordBlue)
+        }
+    }
+}
+
+/**
+ * 持续显示的颜色选择器对话框
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColorPickerDialog(
+private fun PersistentColorPickerDialog(
     artkalPalette: com.example.bean.domain.model.Palette,
-    filteredColors: List<com.example.bean.domain.model.BeadColor>,
     selectedColorId: String,
-    selectedSeries: String?,
-    searchQuery: String,
-    onSearchQueryChange: (String) -> Unit,
-    onSeriesSelected: (String?) -> Unit,
     onColorSelected: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var selectedSeries by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+
     val seriesList = listOf(
         "A" to "黄橙肤",
         "B" to "绿色系",
@@ -380,15 +476,39 @@ private fun ColorPickerDialog(
         "M" to "莫兰迪"
     )
 
+    val filteredColors = remember(selectedSeries, searchQuery) {
+        var colors = artkalPalette.colors
+        if (selectedSeries != null) {
+            colors = colors.filter { it.id.startsWith(selectedSeries!!) }
+        }
+        if (searchQuery.isNotEmpty()) {
+            colors = colors.filter {
+                it.name.contains(searchQuery, ignoreCase = true) ||
+                it.id.contains(searchQuery, ignoreCase = true)
+            }
+        }
+        colors
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                text = "选择颜色",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = OxfordBlue
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "选择颜色",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = OxfordBlue
+                )
+
+                TextButton(onClick = onDismiss) {
+                    Text("完成", color = OxfordBlue, fontWeight = FontWeight.Bold)
+                }
+            }
         },
         text = {
             Column(
@@ -399,7 +519,7 @@ private fun ColorPickerDialog(
                 // 搜索框
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = onSearchQueryChange,
+                    onValueChange = { searchQuery = it },
                     placeholder = { Text("搜索颜色...") },
                     leadingIcon = {
                         Icon(
@@ -424,14 +544,14 @@ private fun ColorPickerDialog(
                     FilterChip(
                         text = "全部",
                         isSelected = selectedSeries == null,
-                        onClick = { onSeriesSelected(null) }
+                        onClick = { selectedSeries = null }
                     )
 
                     seriesList.forEach { (prefix, name) ->
                         FilterChip(
                             text = name,
                             isSelected = selectedSeries == prefix,
-                            onClick = { onSeriesSelected(if (selectedSeries == prefix) null else prefix) }
+                            onClick = { selectedSeries = if (selectedSeries == prefix) null else prefix }
                         )
                     }
                 }
@@ -454,7 +574,9 @@ private fun ColorPickerDialog(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .width(52.dp)
-                                .clickable { onColorSelected(color.id) }
+                                .clickable {
+                                    onColorSelected(color.id)
+                                }
                         ) {
                             Box(
                                 modifier = Modifier
@@ -491,14 +613,40 @@ private fun ColorPickerDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("取消", color = TextSlate)
-            }
-        },
+        confirmButton = {},
         containerColor = Color.White,
         shape = RoundedCornerShape(16.dp)
     )
+}
+
+/**
+ * 色系筛选芯片
+ */
+@Composable
+private fun FilterChip(
+    text: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isSelected) OxfordBlue else Color.White)
+            .border(
+                1.dp,
+                if (isSelected) OxfordBlue else Color.LightGray,
+                RoundedCornerShape(16.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            color = if (isSelected) Color.White else TextCharcoal
+        )
+    }
 }
 
 /**
@@ -547,36 +695,6 @@ private fun NameEditDialog(
         containerColor = Color.White,
         shape = RoundedCornerShape(16.dp)
     )
-}
-
-/**
- * 色系筛选芯片
- */
-@Composable
-private fun FilterChip(
-    text: String,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isSelected) OxfordBlue else Color.White)
-            .border(
-                1.dp,
-                if (isSelected) OxfordBlue else Color.LightGray,
-                RoundedCornerShape(16.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-    ) {
-        Text(
-            text = text,
-            fontSize = 12.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = if (isSelected) Color.White else TextCharcoal
-        )
-    }
 }
 
 /**

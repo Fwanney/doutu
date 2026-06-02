@@ -2,6 +2,7 @@ package com.example.bean.ui.navigation
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -24,6 +25,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.bean.ui.screens.custom.CustomDesignScreen
+import com.example.bean.ui.screens.custom.CustomListScreen
 import com.example.bean.ui.screens.detail.PatternDetailScreen
 import com.example.bean.ui.screens.export.ExportScreen
 import com.example.bean.ui.screens.favorites.FavoritesScreen
@@ -40,9 +43,12 @@ import com.example.bean.ui.theme.TextSlate
 object Routes {
     const val HOME = "home"
     const val FAVORITES = "favorites"
+    const val CUSTOM_LIST = "custom_list"
     const val SETTINGS = "settings"
     const val UPLOAD = "upload"
+    const val CUSTOM_DESIGN = "custom_design/{width}/{height}"
     const val PREVIEW = "preview/{imageUri}/{width}/{height}/{scaleMode}"
+    const val CUSTOM_PREVIEW = "custom_preview/{patternId}"
     const val EXPORT = "export/{patternId}"
     const val PATTERN_DETAIL = "pattern_detail/{patternId}"
 }
@@ -57,6 +63,7 @@ sealed class BottomNavItem(
 ) {
     data object Home : BottomNavItem(Routes.HOME, "首页", Icons.Default.Home)
     data object Favorites : BottomNavItem(Routes.FAVORITES, "收藏", Icons.Default.Favorite)
+    data object CustomList : BottomNavItem(Routes.CUSTOM_LIST, "自制", Icons.Default.Create)
     data object Settings : BottomNavItem(Routes.SETTINGS, "设置", Icons.Default.Settings)
 }
 
@@ -81,6 +88,9 @@ fun MainNavigation() {
                     onNavigateToUpload = {
                         navController.navigate(Routes.UPLOAD)
                     },
+                    onNavigateToCustomDesign = { width, height ->
+                        navController.navigate("custom_design/$width/$height")
+                    },
                     onNavigateToPatternDetail = { patternId ->
                         navController.navigate("pattern_detail/$patternId")
                     }
@@ -90,6 +100,18 @@ fun MainNavigation() {
             // 收藏
             composable(Routes.FAVORITES) {
                 FavoritesScreen(
+                    onNavigateToPatternDetail = { patternId ->
+                        navController.navigate("pattern_detail/$patternId")
+                    }
+                )
+            }
+
+            // 自制列表
+            composable(Routes.CUSTOM_LIST) {
+                CustomListScreen(
+                    onNavigateToCustomDesign = {
+                        navController.navigate("custom_design/29/29")
+                    },
                     onNavigateToPatternDetail = { patternId ->
                         navController.navigate("pattern_detail/$patternId")
                     }
@@ -113,7 +135,28 @@ fun MainNavigation() {
                 )
             }
 
-            // 预览
+            // 自定义设计
+            composable(
+                route = Routes.CUSTOM_DESIGN,
+                arguments = listOf(
+                    navArgument("width") { type = NavType.IntType },
+                    navArgument("height") { type = NavType.IntType }
+                )
+            ) { backStackEntry ->
+                val width = backStackEntry.arguments?.getInt("width") ?: 29
+                val height = backStackEntry.arguments?.getInt("height") ?: 29
+
+                CustomDesignScreen(
+                    width = width,
+                    height = height,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToPreview = { patternId ->
+                        navController.navigate("custom_preview/$patternId")
+                    }
+                )
+            }
+
+            // 预览（从上传图片）
             composable(
                 route = Routes.PREVIEW,
                 arguments = listOf(
@@ -143,7 +186,25 @@ fun MainNavigation() {
                 )
             }
 
-            // 图纸详情（从历史记录打开）
+            // 预览（从自定义设计）
+            composable(
+                route = Routes.CUSTOM_PREVIEW,
+                arguments = listOf(
+                    navArgument("patternId") { type = NavType.StringType }
+                )
+            ) { backStackEntry ->
+                val patternId = backStackEntry.arguments?.getString("patternId") ?: ""
+
+                PatternDetailScreen(
+                    patternId = patternId,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToExport = { id ->
+                        navController.navigate("export/$id")
+                    }
+                )
+            }
+
+            // 图纸详情
             composable(
                 route = Routes.PATTERN_DETAIL,
                 arguments = listOf(
@@ -191,6 +252,7 @@ private fun BottomNavigationBar(navController: NavHostController) {
     val items = listOf(
         BottomNavItem.Home,
         BottomNavItem.Favorites,
+        BottomNavItem.CustomList,
         BottomNavItem.Settings
     )
 

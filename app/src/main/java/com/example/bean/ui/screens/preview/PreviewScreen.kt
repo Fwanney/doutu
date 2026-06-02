@@ -95,13 +95,23 @@ fun PreviewScreen(
                 // 颜色匹配（使用改进的算法）
                 val generatedPattern = ColorMatcher.matchColors(pixelGrid, artkalPalette)
 
-                // 保存到本地
+                // 生成预览图片
+                val previewBitmap = com.example.bean.util.ExportUtil.createPatternBitmap(
+                    generatedPattern, artkalPalette, 10, false
+                )
+
+                // 保存到本地（包含预览图片）
                 val patternId = System.currentTimeMillis().toString()
                 val savedPattern = generatedPattern.copy(
                     id = patternId,
                     name = "图纸 ${java.text.SimpleDateFormat("MM/dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date())}"
                 )
-                storage.savePattern(savedPattern, savedPattern.name, imageUri)
+                storage.savePattern(
+                    pattern = savedPattern,
+                    name = savedPattern.name,
+                    imageUri = imageUri,
+                    previewBitmap = previewBitmap
+                )
 
                 pattern = savedPattern
             } else {

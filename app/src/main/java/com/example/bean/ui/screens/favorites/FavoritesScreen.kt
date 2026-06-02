@@ -1,5 +1,6 @@
 package com.example.bean.ui.screens.favorites
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -134,6 +137,7 @@ fun FavoritesScreen(
                     items(favoritePatterns) { pattern ->
                         FavoriteCard(
                             pattern = pattern,
+                            storage = storage,
                             onRemoveFavorite = {
                                 storage.toggleFavorite(pattern.id)
                                 favoritePatterns = storage.getFavoritePatterns()
@@ -154,15 +158,20 @@ fun FavoritesScreen(
 }
 
 /**
- * 收藏卡片
+ * 收藏卡片（显示预览小图）
  */
 @Composable
 private fun FavoriteCard(
     pattern: PatternEntity,
+    storage: PatternStorage,
     onRemoveFavorite: () -> Unit,
     onDelete: () -> Unit,
     onClick: () -> Unit
 ) {
+    val previewBitmap = remember(pattern.id) {
+        storage.getPreviewBitmap(pattern.id)
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -177,22 +186,27 @@ private fun FavoriteCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 预览图
+            // 预览图（显示用户上传的图片或生成的图纸）
             Box(
                 modifier = Modifier
                     .size(70.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        brush = Brush.radialGradient(
-                            colors = listOf(OxfordBlueLight, OxfordBlue)
-                        )
-                    ),
+                    .background(BackgroundMist),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "🫘",
-                    fontSize = 28.sp
-                )
+                if (previewBitmap != null) {
+                    Image(
+                        bitmap = previewBitmap.asImageBitmap(),
+                        contentDescription = "预览图",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text(
+                        text = "🫘",
+                        fontSize = 28.sp
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(16.dp))
@@ -251,6 +265,6 @@ private fun FavoriteCard(
  * 格式化日期
  */
 private fun formatDate(timestamp: Long): String {
-    val sdf = java.text.SimpleDateFormat("MM/dd HH:mm", java.util.Locale.getDefault())
+    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
     return sdf.format(java.util.Date(timestamp))
 }

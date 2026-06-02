@@ -1,5 +1,6 @@
 package com.example.bean.ui.screens.home
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,22 +17,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,6 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,11 +63,13 @@ import com.example.bean.ui.theme.*
 @Composable
 fun HomeScreen(
     onNavigateToUpload: () -> Unit,
+    onNavigateToCustomDesign: (Int, Int) -> Unit,
     onNavigateToPatternDetail: (String) -> Unit
 ) {
     val context = LocalContext.current
     val storage = remember { PatternStorage.getInstance(context) }
     var recentPatterns by remember { mutableStateOf<List<PatternEntity>>(emptyList()) }
+    var showCustomSizeDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         recentPatterns = storage.getAllPatterns().take(10)
@@ -87,7 +96,10 @@ fun HomeScreen(
 
             // 快速操作
             item {
-                QuickActionsSection(onNavigateToUpload = onNavigateToUpload)
+                QuickActionsSection(
+                    onNavigateToUpload = onNavigateToUpload,
+                    onNavigateToCustomDesign = { showCustomSizeDialog = true }
+                )
             }
 
             // 最近作品
@@ -109,6 +121,7 @@ fun HomeScreen(
                 items(recentPatterns) { pattern ->
                     PatternCard(
                         pattern = pattern,
+                        storage = storage,
                         onToggleFavorite = {
                             storage.toggleFavorite(pattern.id)
                             recentPatterns = storage.getAllPatterns().take(10)
@@ -140,6 +153,105 @@ fun HomeScreen(
             )
         }
     }
+
+    // 自定义尺寸对话框
+    if (showCustomSizeDialog) {
+        CustomSizeDialog(
+            onConfirm = { width, height ->
+                showCustomSizeDialog = false
+                onNavigateToCustomDesign(width, height)
+            },
+            onDismiss = { showCustomSizeDialog = false }
+        )
+    }
+}
+
+/**
+ * 自定义尺寸对话框
+ */
+@Composable
+private fun CustomSizeDialog(
+    onConfirm: (Int, Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var width by remember { mutableFloatStateOf(29f) }
+    var height by remember { mutableFloatStateOf(29f) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "设置画布大小",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = OxfordBlue
+            )
+        },
+        text = {
+            Column {
+                Text(
+                    text = "选择自定义图纸的大小",
+                    fontSize = 14.sp,
+                    color = TextSlate,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                Text(
+                    text = "宽度: ${width.toInt()} 颗豆子",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextCharcoal
+                )
+                Slider(
+                    value = width,
+                    onValueChange = { width = it },
+                    valueRange = 5f..100f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = OxfordBlue,
+                        activeTrackColor = OxfordBlueLight
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "高度: ${height.toInt()} 颗豆子",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextCharcoal
+                )
+                Slider(
+                    value = height,
+                    onValueChange = { height = it },
+                    valueRange = 5f..100f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = SageGreen,
+                        activeTrackColor = SageGreenLight
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "总计: ${width.toInt() * height.toInt()} 颗豆子",
+                    fontSize = 14.sp,
+                    color = TextSlate
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(width.toInt(), height.toInt()) }) {
+                Text("开始创作", color = OxfordBlue, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("取消", color = TextSlate)
+            }
+        },
+        containerColor = Color.White,
+        shape = RoundedCornerShape(16.dp)
+    )
 }
 
 /**
@@ -186,7 +298,8 @@ private fun WelcomeSection() {
  */
 @Composable
 private fun QuickActionsSection(
-    onNavigateToUpload: () -> Unit
+    onNavigateToUpload: () -> Unit,
+    onNavigateToCustomDesign: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -202,12 +315,12 @@ private fun QuickActionsSection(
         )
 
         QuickActionCard(
-            emoji = "🎨",
+            emoji = "✏️",
             title = "开始创作",
-            subtitle = "制作新图纸",
+            subtitle = "自定义设计图纸",
             color = RosePink,
             modifier = Modifier.weight(1f),
-            onClick = onNavigateToUpload
+            onClick = onNavigateToCustomDesign
         )
     }
 }
@@ -262,10 +375,15 @@ private fun QuickActionCard(
 @Composable
 private fun PatternCard(
     pattern: PatternEntity,
+    storage: PatternStorage,
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
     onClick: () -> Unit
 ) {
+    val previewBitmap = remember(pattern.id) {
+        storage.getPreviewBitmap(pattern.id)
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -280,7 +398,7 @@ private fun PatternCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 预览图占位
+            // 预览图
             Box(
                 modifier = Modifier
                     .size(60.dp)
@@ -288,10 +406,19 @@ private fun PatternCard(
                     .background(BackgroundMist),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "🫘",
-                    fontSize = 24.sp
-                )
+                if (previewBitmap != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = previewBitmap.asImageBitmap(),
+                        contentDescription = "预览图",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                } else {
+                    Text(
+                        text = "🫘",
+                        fontSize = 24.sp
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(16.dp))

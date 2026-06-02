@@ -2,9 +2,12 @@ package com.example.bean.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
 import com.example.bean.domain.model.Pattern
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 
 /**
  * 图纸本地存储
@@ -15,27 +18,77 @@ class PatternStorage(context: Context) {
         "pattern_storage",
         Context.MODE_PRIVATE
     )
+    private val appContext = context.applicationContext
 
     /**
      * 保存图纸
      */
-    fun savePattern(pattern: Pattern, name: String, imageUri: String? = null) {
+    fun savePattern(
+        pattern: Pattern,
+        name: String,
+        imageUri: String? = null,
+        previewBitmap: Bitmap? = null,
+        isCustom: Boolean = false
+    ): String {
         val patterns = getAllPatterns().toMutableList()
+        val patternId = pattern.id.ifEmpty { System.currentTimeMillis().toString() }
+
+        // 保存预览图片
+        var previewPath: String? = null
+        if (previewBitmap != null) {
+            previewPath = savePreviewBitmap(previewBitmap, patternId)
+        }
 
         val entity = PatternEntity(
-            id = pattern.id.ifEmpty { System.currentTimeMillis().toString() },
+            id = patternId,
             name = name,
             width = pattern.width,
             height = pattern.height,
             gridJson = gridToJson(pattern.grid),
             colorStatsJson = statsToJson(pattern.colorStats),
             imageUri = imageUri,
+            previewImagePath = previewPath,
+            isCustom = isCustom,
             createdAt = System.currentTimeMillis()
         )
 
-        patterns.add(0, entity) // 添加到列表开头
-
+        patterns.add(0, entity)
         savePatternsList(patterns)
+        return patternId
+    }
+
+    /**
+     * 更新图纸
+     */
+    fun updatePattern(pattern: Pattern, name: String? = null) {
+        val patterns = getAllPatterns().toMutableList()
+        val index = patterns.indexOfFirst { it.id == pattern.id }
+
+        if (index != -1) {
+            val old = patterns[index]
+            patterns[index] = old.copy(
+                name = name ?: old.name,
+                width = pattern.width,
+                height = pattern.height,
+                gridJson = gridToJson(pattern.grid),
+                colorStatsJson = statsToJson(pattern.colorStats)
+            )
+            savePatternsList(patterns)
+        }
+    }
+
+    /**
+     * 更新预览图片
+     */
+    fun updatePreviewImage(patternId: String, bitmap: Bitmap) {
+        val path = savePreviewBitmap(bitmap, patternId)
+        val patterns = getAllPatterns().toMutableList()
+        val index = patterns.indexOfFirst { it.id == patternId }
+
+        if (index != -1) {
+            patterns[index] = patterns[index].copy(previewImagePath = path)
+            savePatternsList(patterns)
+        }
     }
 
     /**
@@ -51,6 +104,13 @@ class PatternStorage(context: Context) {
      */
     fun getFavoritePatterns(): List<PatternEntity> {
         return getAllPatterns().filter { it.isFavorite }
+    }
+
+    /**
+     * 获取自定义图纸
+     */
+    fun getCustomPatterns(): List<PatternEntity> {
+        return getAllPatterns().filter { it.isCustom }
     }
 
     /**
@@ -75,6 +135,9 @@ class PatternStorage(context: Context) {
         val patterns = getAllPatterns().toMutableList()
         patterns.removeAll { it.id == patternId }
         savePatternsList(patterns)
+
+        // 删除预览图片
+        deletePreviewImage(patternId)
     }
 
     /**
@@ -99,6 +162,32 @@ class PatternStorage(context: Context) {
         )
     }
 
+    /**
+     * 获取预览图片
+     */
+    fun getPreviewBitmap(patternId: String): Bitmap? {
+        val file = File(appContext.filesDir, "previews/$patternId.png")
+        return if (file.exists()) {
+            android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+        } else null
+    }
+
+    private fun savePreviewBitmap(bitmap: Bitmap, patternId: String): String {
+        val dir = File(appContext.filesDir, "previews")
+        if (!dir.exists()) dir.mkdirs()
+
+        val file = File(dir, "$patternId.png")
+        FileOutputStream(file).use { stream ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 90, stream)
+        }
+        return file.absolutePath
+    }
+
+    private fun deletePreviewImage(patternId: String) {
+        val file = File(appContext.filesDir, "previews/$patternId.png")
+        if (file.exists()) file.delete()
+    }
+
     private fun savePatternsList(patterns: List<PatternEntity>) {
         val jsonArray = JSONArray()
         patterns.forEach { entity ->
@@ -110,7 +199,9 @@ class PatternStorage(context: Context) {
                 put("gridJson", entity.gridJson)
                 put("colorStatsJson", entity.colorStatsJson)
                 put("imageUri", entity.imageUri ?: "")
+                put("previewImagePath", entity.previewImagePath ?: "")
                 put("isFavorite", entity.isFavorite)
+                put("isCustom", entity.isCustom)
                 put("createdAt", entity.createdAt)
             }
             jsonArray.put(obj)
@@ -132,9 +223,11 @@ class PatternStorage(context: Context) {
                     height = obj.getInt("height"),
                     gridJson = obj.getString("gridJson"),
                     colorStatsJson = obj.getString("colorStatsJson"),
-                    imageUri = obj.getString("imageUri").ifEmpty { null },
-                    isFavorite = obj.getBoolean("isFavorite"),
-                    createdAt = obj.getLong("createdAt")
+                    imageUri = obj.optString("imageUri", "").ifEmpty { null },
+                    previewImagePath = obj.optString("previewImagePath", "").ifEmpty { null },
+                    isFavorite = obj.optBoolean("isFavorite", false),
+                    isCustom = obj.optBoolean("isCustom", false),
+                    createdAt = obj.optLong("createdAt", System.currentTimeMillis())
                 )
             )
         }

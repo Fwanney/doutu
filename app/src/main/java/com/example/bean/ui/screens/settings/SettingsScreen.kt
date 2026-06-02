@@ -24,11 +24,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,17 +60,46 @@ import com.example.bean.ui.theme.*
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen() {
-    var selectedColorId by remember { mutableStateOf<String?>(null) }
     var showSizeDialog by remember { mutableStateOf(false) }
     var showScaleModeDialog by remember { mutableStateOf(false) }
     var selectedSize by remember { mutableStateOf(BoardSize.MEDIUM) }
     var selectedScaleMode by remember { mutableStateOf(ScaleMode.FIT) }
-    var selectedPalette by remember { mutableStateOf("Artkal 标准色板") }
+    var selectedPalette by remember { mutableStateOf("MARD 漫漫通用版") }
+    var selectedSeries by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
 
     // 自定义颜色选中状态（用户拥有的颜色）
     val ownedColors = remember { mutableStateMapOf<String, Boolean>() }
 
     val artkalPalette = ArtkalPalette.palette
+
+    // 色系列表（MARD色板）
+    val seriesList = listOf(
+        "A" to "黄橙肤",
+        "B" to "绿色系",
+        "C" to "蓝色系",
+        "D" to "紫色系",
+        "E" to "粉色系",
+        "F" to "红色系",
+        "G" to "棕色系",
+        "H" to "黑白灰",
+        "M" to "莫兰迪"
+    )
+
+    // 筛选颜色
+    val filteredColors = remember(selectedSeries, searchQuery) {
+        var colors = artkalPalette.colors
+        if (selectedSeries != null) {
+            colors = colors.filter { it.id.startsWith(selectedSeries!!) }
+        }
+        if (searchQuery.isNotEmpty()) {
+            colors = colors.filter {
+                it.name.contains(searchQuery, ignoreCase = true) ||
+                it.id.contains(searchQuery, ignoreCase = true)
+            }
+        }
+        colors
+    }
 
     Box(
         modifier = Modifier
@@ -113,20 +144,39 @@ fun SettingsScreen() {
                 SettingsItem(
                     icon = Icons.Default.Settings,
                     title = "色板品牌",
-                    subtitle = selectedPalette,
-                    onClick = { /* 切换色板品牌 */ }
+                    subtitle = "$selectedPalette (${artkalPalette.colors.size}色)",
+                    onClick = { }
                 )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 我的颜色（自定义颜色）
+            // 我的颜色
             SettingsSection(title = "🎨 我的颜色") {
                 Text(
                     text = "勾选你拥有的颜色，生成图纸时只会使用这些颜色",
                     fontSize = 14.sp,
                     color = TextSlate,
                     modifier = Modifier.padding(bottom = 12.dp)
+                )
+
+                // 搜索框
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("搜索颜色...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "搜索",
+                            tint = TextSlate
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true
                 )
 
                 // 快捷操作
@@ -136,10 +186,10 @@ fun SettingsScreen() {
                 ) {
                     TextButton(
                         onClick = {
-                            artkalPalette.colors.forEach { ownedColors[it.id] = true }
+                            filteredColors.forEach { ownedColors[it.id] = true }
                         }
                     ) {
-                        Text("全选", color = OxfordBlue)
+                        Text("全选当前", color = OxfordBlue)
                     }
 
                     TextButton(
@@ -152,27 +202,64 @@ fun SettingsScreen() {
 
                     TextButton(
                         onClick = {
-                            // 选择常用颜色
+                            // 选择常用基础色（MARD色板）
                             ownedColors.clear()
-                            listOf("A01", "A02", "A03", "A04", "A05", "B01", "B02", "B03",
-                                "C01", "C02", "C03", "D01", "D02", "D03", "E01", "E02",
-                                "E03", "F01", "F02", "G01", "H01", "I01", "I02", "I03").forEach {
+                            listOf("A01", "A02", "A03", "A06", "B02", "B05", "B06", "B07",
+                                "C05", "C06", "C07", "D04", "D05", "E02", "E04", "E05",
+                                "F05", "F06", "G02", "G03", "H02", "H03", "H04", "H07").forEach {
                                 ownedColors[it] = true
                             }
                         }
                     ) {
-                        Text("常用色", color = SageGreen)
+                        Text("基础色", color = SageGreen)
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // 色系筛选
+                Text(
+                    text = "按色系筛选：",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextCharcoal,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // 全部
+                    FilterChip(
+                        text = "全部 (${artkalPalette.colors.size})",
+                        isSelected = selectedSeries == null,
+                        onClick = { selectedSeries = null }
+                    )
+
+                    // 各色系
+                    seriesList.forEach { (prefix, name) ->
+                        val count = ArtkalPalette.getSeriesColorCount(prefix)
+                        if (count > 0) {
+                            FilterChip(
+                                text = "$name ($count)",
+                                isSelected = selectedSeries == prefix,
+                                onClick = {
+                                    selectedSeries = if (selectedSeries == prefix) null else prefix
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // 颜色网格
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    artkalPalette.colors.forEach { color ->
+                    filteredColors.forEach { color ->
                         val chipColor = try {
                             Color(android.graphics.Color.parseColor(color.hex))
                         } catch (e: Exception) {
@@ -181,36 +268,19 @@ fun SettingsScreen() {
 
                         val isOwned = ownedColors[color.id] == true
 
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(chipColor)
-                                .then(
-                                    if (isOwned) {
-                                        Modifier.border(3.dp, OxfordBlue, RoundedCornerShape(8.dp))
-                                    } else {
-                                        Modifier.border(1.dp, Color.LightGray, RoundedCornerShape(8.dp))
-                                    }
-                                )
-                                .clickable {
-                                    if (isOwned) {
-                                        ownedColors.remove(color.id)
-                                    } else {
-                                        ownedColors[color.id] = true
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isOwned) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "已拥有",
-                                    tint = if (isLightColor(chipColor)) Color.Black else Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                        ColorChip(
+                            color = chipColor,
+                            colorId = color.id,
+                            colorName = color.name,
+                            isOwned = isOwned,
+                            onClick = {
+                                if (isOwned) {
+                                    ownedColors.remove(color.id)
+                                } else {
+                                    ownedColors[color.id] = true
+                                }
                             }
-                        }
+                        )
                     }
                 }
 
@@ -219,7 +289,7 @@ fun SettingsScreen() {
                 // 统计信息
                 val ownedCount = ownedColors.count { it.value }
                 Text(
-                    text = "已选择 $ownedCount 种颜色",
+                    text = "已选择 $ownedCount / ${artkalPalette.colors.size} 种颜色",
                     fontSize = 14.sp,
                     color = OxfordBlue,
                     fontWeight = FontWeight.Medium
@@ -229,34 +299,33 @@ fun SettingsScreen() {
             Spacer(modifier = Modifier.height(16.dp))
 
             // 色板说明
-            SettingsSection(title = "📚 色板说明") {
+            SettingsSection(title = "📚 MARD 漫漫拼豆色板") {
                 Text(
-                    text = "不同品牌的拼豆颜色不同，选择你使用的品牌：",
+                    text = "国产拼豆标准色卡，包含 ${artkalPalette.colors.size} 种颜色",
                     fontSize = 14.sp,
                     color = TextSlate,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
-                PaletteInfoItem(
-                    brand = "Artkal",
-                    description = "国内主流品牌，颜色丰富（90+色），性价比高",
-                    isSelected = selectedPalette == "Artkal 标准色板",
-                    onClick = { selectedPalette = "Artkal 标准色板" }
+                Text(
+                    text = "色系包含：",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextCharcoal,
+                    modifier = Modifier.padding(bottom = 4.dp)
                 )
 
-                PaletteInfoItem(
-                    brand = "Perler",
-                    description = "北美主流品牌，经典款式（60+色）",
-                    isSelected = selectedPalette == "Perler Beads",
-                    onClick = { selectedPalette = "Perler Beads" }
-                )
-
-                PaletteInfoItem(
-                    brand = "Hama",
-                    description = "欧洲主流品牌，品质优良（50+色）",
-                    isSelected = selectedPalette == "Hama Beads",
-                    onClick = { selectedPalette = "Hama Beads" }
-                )
+                seriesList.forEach { (prefix, name) ->
+                    val count = ArtkalPalette.getSeriesColorCount(prefix)
+                    if (count > 0) {
+                        Text(
+                            text = "• $name：$count 色",
+                            fontSize = 13.sp,
+                            color = TextSlate,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -272,8 +341,8 @@ fun SettingsScreen() {
 
                 SettingsItem(
                     icon = Icons.Default.Info,
-                    title = "开发者",
-                    subtitle = "Bean Studio",
+                    title = "色板",
+                    subtitle = "MARD 漫漫通用版",
                     onClick = { }
                 )
             }
@@ -320,62 +389,88 @@ fun SettingsScreen() {
 }
 
 /**
- * 色板信息项
+ * 色系筛选芯片
  */
 @Composable
-private fun PaletteInfoItem(
-    brand: String,
-    description: String,
+private fun FilterChip(
+    text: String,
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    Row(
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(
-                if (isSelected) OxfordBlue.copy(alpha = 0.1f) else Color.Transparent
+                if (isSelected) OxfordBlue else Color.White
+            )
+            .border(
+                1.dp,
+                if (isSelected) OxfordBlue else Color.LightGray,
+                RoundedCornerShape(16.dp)
             )
             .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            color = if (isSelected) Color.White else TextCharcoal
+        )
+    }
+}
+
+/**
+ * 颜色芯片（显示格式化色号）
+ */
+@Composable
+private fun ColorChip(
+    color: Color,
+    colorId: String,
+    colorName: String,
+    isOwned: Boolean,
+    onClick: () -> Unit
+) {
+    // 格式化色号，去掉前导零
+    val displayId = ArtkalPalette.formatColorId(colorId)
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(52.dp)
+            .clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(if (isSelected) OxfordBlue else Color.LightGray)
+                .size(44.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(color)
                 .then(
-                    if (isSelected) Modifier.border(2.dp, OxfordBlueDark, CircleShape)
-                    else Modifier
+                    if (isOwned) {
+                        Modifier.border(3.dp, OxfordBlue, RoundedCornerShape(8.dp))
+                    } else {
+                        Modifier.border(1.dp, Color.LightGray, RoundedCornerShape(8.dp))
+                    }
                 ),
             contentAlignment = Alignment.Center
         ) {
-            if (isSelected) {
+            if (isOwned) {
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "已选择",
-                    tint = Color.White,
-                    modifier = Modifier.size(16.dp)
+                    contentDescription = "已拥有",
+                    tint = if (isLightColor(color)) Color.Black else Color.White,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column {
-            Text(
-                text = brand,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                color = TextCharcoal
-            )
-            Text(
-                text = description,
-                fontSize = 13.sp,
-                color = TextSlate
-            )
-        }
+        // 显示色号
+        Text(
+            text = displayId,
+            fontSize = 10.sp,
+            color = TextSlate,
+            maxLines = 1
+        )
     }
 }
 

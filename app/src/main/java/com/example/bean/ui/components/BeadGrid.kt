@@ -27,6 +27,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.example.bean.data.palette.ArtkalPalette
 import com.example.bean.domain.model.Pattern
 import com.example.bean.domain.model.Palette
 import kotlin.math.roundToInt
@@ -113,8 +114,10 @@ fun BeadGrid(
                                     textAlign = android.graphics.Paint.Align.CENTER
                                     isAntiAlias = true
                                 }
+                                // 格式化色号，去掉前导零
+                                val displayId = ArtkalPalette.formatColorId(colorId)
                                 drawText(
-                                    colorId,
+                                    displayId,
                                     cellX + cellSizePx / 2,
                                     cellY + cellSizePx / 2 + cellSizePx * 0.1f,
                                     paint

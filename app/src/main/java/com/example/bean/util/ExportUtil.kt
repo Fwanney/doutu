@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import com.example.bean.data.palette.ArtkalPalette
 import com.example.bean.domain.model.Pattern
 import com.example.bean.domain.model.Palette
 import java.io.File
@@ -127,9 +128,11 @@ object ExportUtil {
                             Color.WHITE
                         }
 
+                        // 格式化色号，去掉前导零
+                        val displayId = ArtkalPalette.formatColorId(colorId)
                         val textX = left + cellSize / 2f
                         val textY = top + cellSize / 2f + cellSize * 0.12f
-                        canvas.drawText(colorId, textX, textY, colorIdPaint)
+                        canvas.drawText(displayId, textX, textY, colorIdPaint)
                     }
                 }
             }
@@ -169,9 +172,10 @@ object ExportUtil {
                         paint
                     )
 
-                    // 颜色信息
+                    // 颜色信息（格式化色号，去掉前导零）
+                    val displayId = ArtkalPalette.formatColorId(color.id)
                     canvas.drawText(
-                        "${color.id} ${color.name}: $count 颗",
+                        "$displayId ${color.name}: $count 颗",
                         (margin + colorBoxSize + 10).toFloat(),
                         statsY.toFloat(),
                         statsPaint
@@ -235,7 +239,8 @@ object ExportUtil {
             .forEach { (colorId, count) ->
                 val color = palette.findColorById(colorId)
                 if (color != null) {
-                    sb.appendLine("${color.id} ${color.name}: $count 颗")
+                    val displayId = ArtkalPalette.formatColorId(color.id)
+                    sb.appendLine("$displayId ${color.name}: $count 颗")
                 }
             }
 

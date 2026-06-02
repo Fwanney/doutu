@@ -357,14 +357,15 @@ private fun ColorStatsCard(
                 modifier = Modifier.padding(bottom = 12.dp)
             )
 
-            // 显示所有颜色
+            // 显示所有颜色（格式化色号，去掉前导零）
             pattern.colorStats.entries
                 .sortedByDescending { it.value }
                 .forEach { (colorId, count) ->
                     val color = palette.findColorById(colorId)
                     if (color != null) {
+                        val displayId = ArtkalPalette.formatColorId(color.id)
                         ColorStatRow(
-                            colorName = "${color.id} ${color.name}",
+                            colorName = "$displayId ${color.name}",
                             hex = color.hex,
                             count = count
                         )

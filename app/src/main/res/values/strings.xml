@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">拼豆图纸生成器</string>
+    <string name="app_name">豆图</string>
     <string name="app_subtitle">一张照片 → 一份完整制作方案</string>
     <string name="home_title">拼豆图纸生成器</string>
     <string name="home_subtitle">将照片变成拼豆艺术品</string>

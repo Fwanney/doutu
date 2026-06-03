@@ -18,6 +18,26 @@ import kotlin.math.sqrt
 object ColorMatcher {
 
     /**
+     * 将像素网格映射到拼豆色板（使用用户拥有的颜色）
+     */
+    fun matchColorsWithOwnedColors(
+        pixelGrid: List<List<Triple<Int, Int, Int>>>,
+        palette: Palette,
+        ownedColorIds: Set<String>
+    ): Pattern {
+        // 如果用户没有选择任何颜色，使用全部颜色
+        if (ownedColorIds.isEmpty()) {
+            return matchColors(pixelGrid, palette)
+        }
+
+        // 创建只包含用户拥有颜色的过滤色板
+        val ownedColors = palette.colors.filter { it.id in ownedColorIds }
+        val filteredPalette = palette.copy(colors = ownedColors)
+
+        return matchColors(pixelGrid, filteredPalette)
+    }
+
+    /**
      * 将像素网格映射到拼豆色板
      */
     fun matchColors(

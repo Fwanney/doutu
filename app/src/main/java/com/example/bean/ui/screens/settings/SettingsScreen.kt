@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,6 +55,7 @@ import com.example.bean.data.palette.ArtkalPalette
 import com.example.bean.domain.model.BoardSize
 import com.example.bean.domain.model.ScaleMode
 import com.example.bean.ui.theme.*
+import com.example.bean.util.PreferenceUtil
 
 /**
  * 设置页面
@@ -60,6 +63,8 @@ import com.example.bean.ui.theme.*
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen() {
+    val context = LocalContext.current
+
     var showSizeDialog by remember { mutableStateOf(false) }
     var showScaleModeDialog by remember { mutableStateOf(false) }
     var selectedSize by remember { mutableStateOf(BoardSize.MEDIUM) }
@@ -68,10 +73,19 @@ fun SettingsScreen() {
     var selectedSeries by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
 
-    // 自定义颜色选中状态（用户拥有的颜色）
-    val ownedColors = remember { mutableStateMapOf<String, Boolean>() }
-
     val artkalPalette = ArtkalPalette.palette
+    val allColorIds = remember { artkalPalette.colors.map { it.id } }
+
+    // 自定义颜色选中状态（用户拥有的颜色）
+    // 从PreferenceUtil加载，如果没有则默认全选
+    val ownedColors = remember {
+        val savedColors = PreferenceUtil.getOwnedColors(context, allColorIds)
+        mutableStateMapOf<String, Boolean>().apply {
+            allColorIds.forEach { id ->
+                this[id] = savedColors.contains(id)
+            }
+        }
+    }
 
     // 色系列表（MARD色板）
     val seriesList = listOf(
@@ -157,6 +171,12 @@ fun SettingsScreen() {
                     text = "勾选你拥有的颜色，生成图纸时只会使用这些颜色",
                     fontSize = 14.sp,
                     color = TextSlate,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                Text(
+                    text = "🔒 基础色（绿色边框）默认选中且不可取消",
+                    fontSize = 12.sp,
+                    color = SageGreen,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
 
@@ -186,7 +206,10 @@ fun SettingsScreen() {
                 ) {
                     TextButton(
                         onClick = {
+                            // 全选当前筛选的颜色
                             filteredColors.forEach { ownedColors[it.id] = true }
+                            // 保存到PreferenceUtil
+                            PreferenceUtil.setOwnedColors(context, ownedColors.filter { it.value }.keys)
                         }
                     ) {
                         Text("全选当前", color = OxfordBlue)
@@ -194,7 +217,14 @@ fun SettingsScreen() {
 
                     TextButton(
                         onClick = {
-                            ownedColors.clear()
+                            // 清空非基础色，基础色始终保留
+                            ownedColors.forEach { (id, _) ->
+                                if (!PreferenceUtil.isBaseColor(id)) {
+                                    ownedColors[id] = false
+                                }
+                            }
+                            // 保存到PreferenceUtil
+                            PreferenceUtil.setOwnedColors(context, ownedColors.filter { it.value }.keys)
                         }
                     ) {
                         Text("清空", color = TextSlate)
@@ -203,12 +233,18 @@ fun SettingsScreen() {
                     TextButton(
                         onClick = {
                             // 选择常用基础色（MARD色板）
-                            ownedColors.clear()
-                            listOf("A01", "A02", "A03", "A06", "B02", "B05", "B06", "B07",
-                                "C05", "C06", "C07", "D04", "D05", "E02", "E04", "E05",
-                                "F05", "F06", "G02", "G03", "H02", "H03", "H04", "H07").forEach {
+                            // 先清空非基础色
+                            ownedColors.forEach { (id, _) ->
+                                if (!PreferenceUtil.isBaseColor(id)) {
+                                    ownedColors[id] = false
+                                }
+                            }
+                            // 基础色始终选中
+                            PreferenceUtil.BASE_COLORS.forEach {
                                 ownedColors[it] = true
                             }
+                            // 保存到PreferenceUtil
+                            PreferenceUtil.setOwnedColors(context, ownedColors.filter { it.value }.keys)
                         }
                     ) {
                         Text("基础色", color = SageGreen)
@@ -267,18 +303,25 @@ fun SettingsScreen() {
                         }
 
                         val isOwned = ownedColors[color.id] == true
+                        val isBase = PreferenceUtil.isBaseColor(color.id)
 
                         ColorChip(
                             color = chipColor,
                             colorId = color.id,
                             colorName = color.name,
                             isOwned = isOwned,
+                            isBaseColor = isBase,
                             onClick = {
+                                // 基础色不能取消选择
+                                if (isBase) return@ColorChip
+
                                 if (isOwned) {
-                                    ownedColors.remove(color.id)
+                                    ownedColors[color.id] = false
                                 } else {
                                     ownedColors[color.id] = true
                                 }
+                                // 保存到PreferenceUtil
+                                PreferenceUtil.setOwnedColors(context, ownedColors.filter { it.value }.keys)
                             }
                         )
                     }
@@ -288,8 +331,9 @@ fun SettingsScreen() {
 
                 // 统计信息
                 val ownedCount = ownedColors.count { it.value }
+                val baseColorCount = PreferenceUtil.BASE_COLORS.size
                 Text(
-                    text = "已选择 $ownedCount / ${artkalPalette.colors.size} 种颜色",
+                    text = "已选择 $ownedCount / ${artkalPalette.colors.size} 种颜色（含 $baseColorCount 种基础色）",
                     fontSize = 14.sp,
                     color = OxfordBlue,
                     fontWeight = FontWeight.Medium
@@ -429,6 +473,7 @@ private fun ColorChip(
     colorId: String,
     colorName: String,
     isOwned: Boolean,
+    isBaseColor: Boolean = false,
     onClick: () -> Unit
 ) {
     // 格式化色号，去掉前导零
@@ -446,7 +491,10 @@ private fun ColorChip(
                 .clip(RoundedCornerShape(8.dp))
                 .background(color)
                 .then(
-                    if (isOwned) {
+                    if (isBaseColor) {
+                        // 基础色使用特殊边框（SageGreen色）
+                        Modifier.border(3.dp, SageGreen, RoundedCornerShape(8.dp))
+                    } else if (isOwned) {
                         Modifier.border(3.dp, OxfordBlue, RoundedCornerShape(8.dp))
                     } else {
                         Modifier.border(1.dp, Color.LightGray, RoundedCornerShape(8.dp))
@@ -456,8 +504,8 @@ private fun ColorChip(
         ) {
             if (isOwned) {
                 Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = "已拥有",
+                    imageVector = if (isBaseColor) Icons.Default.Lock else Icons.Default.Check,
+                    contentDescription = if (isBaseColor) "基础色（不可取消）" else "已拥有",
                     tint = if (isLightColor(color)) Color.Black else Color.White,
                     modifier = Modifier.size(20.dp)
                 )
@@ -468,7 +516,8 @@ private fun ColorChip(
         Text(
             text = displayId,
             fontSize = 10.sp,
-            color = TextSlate,
+            color = if (isBaseColor) SageGreen else TextSlate,
+            fontWeight = if (isBaseColor) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1
         )
     }

@@ -69,6 +69,7 @@ import com.example.bean.domain.model.Pattern
 import com.example.bean.domain.model.ScaleMode
 import com.example.bean.ui.components.CuteGradientButton
 import com.example.bean.ui.theme.*
+import com.example.bean.util.PreferenceUtil
 
 /**
  * 图纸预览页面（带编辑功能）
@@ -86,6 +87,8 @@ fun PreviewScreen(
     val context = LocalContext.current
     val storage = remember { PatternStorage.getInstance(context) }
     val artkalPalette = remember { ArtkalPalette.palette }
+    val allColorIds = remember { artkalPalette.colors.map { it.id } }
+    val ownedColorIds = remember { PreferenceUtil.getOwnedColors(context, allColorIds) }
 
     var pattern by remember { mutableStateOf<Pattern?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -115,7 +118,8 @@ fun PreviewScreen(
             if (bitmap != null) {
                 val pixelated = PixelateEngine.pixelate(bitmap, width, height, scaleMode)
                 val pixelGrid = PixelateEngine.getPixelGrid(pixelated)
-                val generatedPattern = ColorMatcher.matchColors(pixelGrid, artkalPalette)
+                // 使用用户拥有的颜色进行匹配
+                val generatedPattern = ColorMatcher.matchColorsWithOwnedColors(pixelGrid, artkalPalette, ownedColorIds)
 
                 val previewBitmap = com.example.bean.util.ExportUtil.createPatternBitmap(
                     generatedPattern, artkalPalette, 10, false

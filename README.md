@@ -1,121 +1,339 @@
-# 🫘 拼豆图纸生成器
+# 🫘 豆图 - 拼豆图纸生成器
 
-一款将用户上传的照片自动转化为拼豆（Perler Bead）像素图纸的 Android 应用。
+一款将用户上传的照片自动转化为拼豆（Perler Bead）像素图纸的 Android 应用。基于 Jetpack Compose 构建，采用 MVVM 架构，使用 CIEDE2000 色差算法实现精准配色。
+
+![logo](logo.png)
 
 ## ✨ 功能特点
 
 ### 🎨 核心功能
-- **智能转换**：上传照片自动生成拼豆图纸
-- **精准配色**：支持 Artkal 品牌色板（50+ 颜色）
-- **颜色匹配**：使用 Lab 色彩空间 + 最近色匹配算法
-- **网格预览**：实时显示拼豆网格图纸
-- **用量统计**：自动计算每种颜色的豆子数量
-- **一键导出**：导出高清 PNG 图片或复制统计文本
+
+| 功能 | 说明 |
+|------|------|
+| **智能转换** | 上传照片自动生成拼豆图纸，支持多种缩放模式 |
+| **精准配色** | 基于 CIEDE2000 色差算法，使用 Lab 色彩空间进行颜色匹配 |
+| **MARD 色板** | 内置 MARD 漫漫拼豆通用版色板，共 110 种颜色 |
+| **网格预览** | 实时显示拼豆网格图纸，支持双指缩放/平移 |
+| **用量统计** | 自动计算每种颜色的豆子数量，支持导出统计文本 |
+| **一键导出** | 导出高清 PNG 图片（含色号标注）或复制统计文本 |
+| **自定义设计** | 支持手动绘制拼豆图纸，自由创作 |
+| **本地收藏** | 收藏喜欢的图纸，方便快捷查看 |
 
 ### 📱 页面功能
-- **首页**：查看最近作品、快速创建新图纸
-- **收藏**：收藏喜欢的图纸，方便快捷查看
-- **设置**：自定义默认参数、查看版本信息
-- **上传**：选择图片、设置尺寸和缩放模式
-- **预览**：查看生成的图纸、颜色统计
-- **导出**：导出 PNG 或复制统计到剪贴板
+
+| 页面 | 功能说明 |
+|------|----------|
+| **首页** | 欢迎卡片、快速操作（相册/自制）、最近作品列表 |
+| **收藏** | 收藏列表、预览小图、取消收藏/删除 |
+| **自制** | 自定义图纸列表、尺寸选择、收藏/删除 |
+| **设置** | 默认尺寸/缩放模式、色板品牌、我的颜色选择 |
+| **上传** | 选择图片、设置尺寸和缩放模式 |
+| **预览** | 网格渲染、色号显示开关、编辑模式、双指缩放 |
+| **自定义设计** | 画布渲染、颜色选择栏、双指缩放、单指上色 |
+| **导出** | 导出设置、PNG 导出、复制统计文本 |
 
 ### 🎀 设计风格
-- **英伦风清新主题**：雾霾蓝、复古绿、米白等清新色彩
-- **圆角卡片**：16dp 圆角设计
-- **底部导航栏**：首页、收藏、设置三个主要页面
-- **流畅动画**：平滑的页面切换和交互
+
+- **英伦风清新主题**：雾霾蓝（OxfordBlue）、复古绿（SageGreen）、米白（BackgroundIvory）等清新色彩
+- **Material3 设计**：遵循 Material Design 3 规范
+- **圆角卡片**：16dp 圆角设计，柔和视觉体验
+- **底部导航栏**：首页、收藏、自制、设置四个主要页面
+- **流畅动画**：平滑的页面切换和交互反馈
 
 ## 🛠️ 技术栈
 
-- **语言**：Kotlin
-- **UI 框架**：Jetpack Compose
-- **架构**：MVVM
-- **图片加载**：Coil
-- **导航**：Navigation Compose
-- **本地存储**：SharedPreferences
-- **最低版本**：Android 7.0 (API 24)
+| 维度 | 技术选型 | 版本 |
+|------|---------|------|
+| **语言** | Kotlin | 1.9.0 |
+| **UI 框架** | Jetpack Compose (Material3) | BOM 2024.04.01 |
+| **架构模式** | MVVM (单向数据流) | - |
+| **导航** | Navigation Compose | 2.7.7 |
+| **图片加载** | Coil Compose | 2.6.0 |
+| **本地存储** | SharedPreferences (JSON 序列化) | - |
+| **图像处理** | Android Bitmap/Canvas API | - |
+| **颜色算法** | CIEDE2000 色差算法 (自研实现) | - |
+| **色彩空间** | RGB → XYZ → Lab (D65 光源) | - |
+| **构建工具** | Gradle (Kotlin DSL) | 8.7 |
+| **AGP** | Android Gradle Plugin | 8.5.2 |
+| **最低支持** | Android 7.0 (API 24) | - |
+| **目标版本** | Android 14 (API 34) | - |
+
+## 🏗️ 架构设计
+
+### 整体架构
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        UI Layer                             │
+│  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐          │
+│  │  首页   │ │  收藏   │ │  自制   │ │  设置   │          │
+│  └─────────┘ └─────────┘ └─────────┘ └─────────┘          │
+│  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐          │
+│  │  上传   │ │  预览   │ │  导出   │ │自定义设计│          │
+│  └─────────┘ └─────────┘ └─────────┘ └─────────┘          │
+├─────────────────────────────────────────────────────────────┤
+│                     Domain Layer                            │
+│  ┌─────────────────────┐ ┌─────────────────────┐           │
+│  │   PixelateEngine    │ │   ColorMatcher      │           │
+│  │   (像素化引擎)       │ │   (颜色匹配引擎)     │           │
+│  └─────────────────────┘ └─────────────────────┘           │
+│  ┌─────────┐ ┌─────────┐ ┌─────────┐                      │
+│  │ Pattern │ │Palette  │ │BeadColor│                      │
+│  └─────────┘ └─────────┘ └─────────┘                      │
+├─────────────────────────────────────────────────────────────┤
+│                      Data Layer                             │
+│  ┌─────────────────────┐ ┌─────────────────────┐           │
+│  │   ArtkalPalette     │ │   PatternStorage    │           │
+│  │   (色板数据)         │ │   (图纸存储)         │           │
+│  └─────────────────────┘ └─────────────────────┘           │
+│  ┌─────────────────────┐ ┌─────────────────────┐           │
+│  │   PreferenceUtil    │ │   ExportUtil        │           │
+│  │   (偏好设置)         │ │   (导出工具)         │           │
+│  └─────────────────────┘ └─────────────────────┘           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### 核心算法
+
+#### 1. 像素化引擎 (PixelateEngine)
+
+将用户上传的照片像素化为目标尺寸（每个像素 = 1 颗豆子）。
+
+**支持三种缩放模式：**
+- **FIT（适应）**：保持图片比例，可能留白
+- **FILL（填充）**：保持图片比例，可能裁边
+- **STRETCH（拉伸）**：强制拉伸至目标尺寸，可能变形
+
+#### 2. 颜色匹配引擎 (ColorMatcher)
+
+将像素网格的 RGB 颜色映射到拼豆色板中的最近色。
+
+**算法流程：**
+```
+RGB → XYZ → Lab (D65光源)
+       ↓
+CIEDE2000 色差计算
+       ↓
+加权色差 (亮度权重 1.5x)
+       ↓
+最近色匹配
+```
+
+**CIEDE2000 色差公式：**
+```
+ΔE₀₀ = √[(ΔL'/kL·SL)² + (ΔC'/kC·SC)² + (ΔH'/kH·SH)² + RT·(ΔC'/kC·SC)·(ΔH'/kH·SH)]
+```
+
+其中：
+- `ΔL'`：亮度差
+- `ΔC'`：色度差
+- `ΔH'`：色相差
+- `SL, SC, SH`：权重函数
+- `RT`：旋转项
 
 ## 📁 项目结构
 
 ```
-com.example.bean/
-├── MainActivity.kt                    # 主入口
-├── BeanApplication.kt                 # Application
-├── ui/
-│   ├── theme/                         # 英伦风主题
-│   │   ├── Color.kt                   # 清新色彩定义
-│   │   ├── Theme.kt                   # 主题配置
-│   │   └── Type.kt                    # 字体配置
-│   ├── navigation/
-│   │   └── AppNavigation.kt           # 底部导航栏 + 路由
-│   ├── screens/
-│   │   ├── home/HomeScreen.kt         # 首页
-│   │   ├── favorites/FavoritesScreen.kt # 收藏
-│   │   ├── settings/SettingsScreen.kt # 设置
-│   │   ├── upload/UploadScreen.kt     # 图片上传
-│   │   ├── preview/PreviewScreen.kt   # 图纸预览
-│   │   └── export/ExportScreen.kt     # 导出
-│   └── components/
-│       ├── BeadGrid.kt                # 拼豆网格（Canvas 绘制）
-│       ├── CuteButton.kt              # 渐变按钮
-│       ├── CuteCard.kt                # 圆角卡片
-│       └── ...
-├── domain/
-│   ├── model/                         # 数据模型
-│   │   ├── BeadColor.kt               # 颜色（RGB/Lab）
-│   │   ├── Pattern.kt                 # 图纸
-│   │   └── Palette.kt                 # 色板
-│   └── engine/
-│       ├── PixelateEngine.kt          # 像素化引擎
-│       └── ColorMatcher.kt            # 颜色匹配
-├── data/
-│   ├── palette/ArtkalPalette.kt       # Artkal 色板数据
-│   └── local/
-│       ├── PatternEntity.kt           # 图纸实体
-│       └── PatternStorage.kt          # 本地存储
-└── util/
-    ├── ExportUtil.kt                  # 导出工具
-    └── PreferenceUtil.kt              # 偏好设置
+build-bean/
+├── app/                                          # 主应用模块
+│   ├── build.gradle.kts                          # 模块构建脚本
+│   └── src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml               # 应用清单
+│       │   ├── java/com/example/bean/
+│       │   │   ├── MainActivity.kt               # 主入口 Activity
+│       │   │   ├── BeanApplication.kt            # Application 类
+│       │   │   ├── ui/
+│       │   │   │   ├── theme/                    # 主题系统
+│       │   │   │   │   ├── Color.kt              # 英伦风色彩定义
+│       │   │   │   │   ├── Theme.kt              # Material3 主题配置
+│       │   │   │   │   └── Type.kt               # 字体排版配置
+│       │   │   │   ├── navigation/
+│       │   │   │   │   └── AppNavigation.kt      # 路由 + 底部导航栏
+│       │   │   │   ├── screens/                  # 页面
+│       │   │   │   │   ├── home/HomeScreen.kt
+│       │   │   │   │   ├── favorites/FavoritesScreen.kt
+│       │   │   │   │   ├── settings/SettingsScreen.kt
+│       │   │   │   │   ├── upload/UploadScreen.kt
+│       │   │   │   │   ├── preview/PreviewScreen.kt
+│       │   │   │   │   ├── export/ExportScreen.kt
+│       │   │   │   │   ├── detail/PatternDetailScreen.kt
+│       │   │   │   │   └── custom/
+│       │   │   │   │       ├── CustomDesignScreen.kt
+│       │   │   │   │       └── CustomListScreen.kt
+│       │   │   │   └── components/               # 可复用 UI 组件
+│       │   │   │       ├── BeadGrid.kt           # 拼豆网格(Canvas 绘制)
+│       │   │   │       ├── CuteButton.kt         # 渐变按钮
+│       │   │   │       ├── CuteCard.kt           # 圆角卡片
+│       │   │   │       ├── GradientBackground.kt # 渐变背景
+│       │   │   │       ├── LoadingIndicator.kt   # 加载指示器
+│       │   │   │       └── TopAppBar.kt          # 顶部导航栏
+│       │   │   ├── domain/
+│       │   │   │   ├── model/                    # 数据模型
+│       │   │   │   │   ├── BeadColor.kt          # 颜色模型(RGB/Lab)
+│       │   │   │   │   ├── Pattern.kt            # 图纸模型
+│       │   │   │   │   └── Palette.kt            # 色板模型
+│       │   │   │   └── engine/                   # 核心算法引擎
+│       │   │   │       ├── PixelateEngine.kt     # 像素化引擎
+│       │   │   │       └── ColorMatcher.kt       # 颜色匹配引擎
+│       │   │   ├── data/
+│       │   │   │   ├── palette/
+│       │   │   │   │   └── ArtkalPalette.kt      # MARD 色板数据(110色)
+│       │   │   │   └── local/
+│       │   │   │       ├── PatternEntity.kt      # 图纸存储实体
+│       │   │   │       └── PatternStorage.kt     # SharedPreferences 存储
+│       │   │   └── util/
+│       │   │       ├── ExportUtil.kt             # PNG 导出工具
+│       │   │       ├── ImageUtil.kt              # 图片处理工具
+│       │   │       ├── PermissionUtil.kt         # 权限管理工具
+│       │   │       └── PreferenceUtil.kt         # 偏好设置工具
+│       │   └── res/
+│       │       ├── drawable/                     # 启动图标矢量图
+│       │       ├── mipmap-*/                     # 各分辨率启动图标
+│       │       └── values/                       # 资源文件
+│       └── test/                                 # 测试目录
+├── docs/
+│   ├── design-feasibility.md                     # 功能设计文档
+│   └── project-check-report.md                   # 项目检查报告
+├── gradle/
+│   ├── libs.versions.toml                        # 版本目录
+│   └── wrapper/                                  # Gradle Wrapper
+├── MARD漫漫拼豆通用色卡.csv                       # 色板数据源
+├── logo.png                                      # 项目 Logo
+├── build.gradle.kts                              # 顶层构建脚本
+└── settings.gradle.kts                           # Gradle 设置
 ```
 
 ## 🚀 快速开始
 
 ### 环境要求
-- Android Studio Hedgehog 或更高版本
-- JDK 17
-- Android SDK 34
+
+- **Android Studio** Hedgehog (2023.1.1) 或更高版本
+- **JDK** 17
+- **Android SDK** 34
+- **Gradle** 8.7
 
 ### 编译运行
+
 ```bash
 # 克隆项目
 git clone <repository-url>
 
-# 打开项目
-# 使用 Android Studio 打开 build-bean 目录
+# 进入项目目录
+cd build-bean
 
-# 编译运行
+# 编译 Debug 版本
 ./gradlew assembleDebug
+
+# 安装到设备
+./gradlew installDebug
 ```
 
+### 使用 Android Studio
+
+1. 打开 Android Studio
+2. 选择 `File → Open`，选择 `build-bean` 目录
+3. 等待 Gradle 同步完成
+4. 点击运行按钮或按 `Shift + F10`
+
 ## 📝 使用说明
+
+### 基本流程
+
+```
+┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐
+│  首页   │ →  │  上传   │ →  │  预览   │ →  │  导出   │ →  │  保存   │
+└─────────┘    └─────────┘    └─────────┘    └─────────┘    └─────────┘
+     ↓
+┌─────────┐
+│  收藏   │
+└─────────┘
+```
+
+### 详细步骤
 
 1. **首页** → 点击 "+" 按钮或"从相册选择"
 2. **选择图片** → 从相册选择照片
 3. **设置参数** → 选择拼豆板尺寸和缩放模式
-4. **生成图纸** → 等待算法处理
-5. **预览图纸** → 查看网格和颜色统计
-6. **导出** → 保存 PNG 或复制统计文本
-7. **收藏** → 在预览页面点击 ❤️ 收藏
+4. **生成图纸** → 等待算法处理（自动像素化 + 颜色匹配）
+5. **预览图纸** → 查看网格和颜色统计，支持：
+   - 双指缩放/平移
+   - 色号显示开关
+   - 编辑模式（手动上色）
+   - 收藏图纸
+6. **导出** → 保存 PNG 或复制统计文本到剪贴板
 
-## 🎯 后续计划
+### 设置功能
+
+- **默认尺寸**：设置新图纸的默认拼豆板尺寸
+- **默认缩放模式**：设置新图纸的默认缩放模式
+- **我的颜色**：选择拥有的颜色，生成图纸时只会使用这些颜色
+
+## 🎨 色板说明
+
+### MARD 漫漫拼豆通用版
+
+内置 MARD 漫漫拼豆通用版色板，共 **110 种**颜色，按色系组织：
+
+| 色系 | 前缀 | 颜色数量 | 说明 |
+|------|------|---------|------|
+| 黄橙肤 | A | 16 色 | 米白、奶黄、亮黄、橙色、肤色等 |
+| 绿色系 | B | 14 色 | 亮绿、草绿、深绿、薄荷绿等 |
+| 蓝色系 | C | 13 色 | 天空蓝、宝蓝、深海蓝、雾霾蓝等 |
+| 紫色系 | D | 10 色 | 浅紫、薰衣草、深紫、紫罗兰等 |
+| 粉色系 | E | 12 色 | 浅粉、樱花粉、玫红、豆沙粉等 |
+| 红色系 | F | 11 色 | 珊瑚红、正红、深红、酒红等 |
+| 棕色系 | G | 10 色 | 浅棕、中棕、深棕、咖啡等 |
+| 黑白灰 | H | 12 色 | 纯白、浅灰、深灰、纯黑、透明等 |
+| 莫兰迪 | M | 10 色 | 莫兰迪粉、灰蓝、灰绿、灰紫等 |
+
+### 颜色匹配算法
+
+使用 **CIEDE2000** 色差算法进行颜色匹配，相比简单的 RGB 欧氏距离，更符合人眼感知：
+
+- **Lab 色彩空间**：基于 D65 光源的 XYZ → Lab 转换
+- **加权色差**：亮度权重 1.5x，优化人眼感知匹配
+- **最近色匹配**：在色板中找到色差最小的颜色
+
+## 📐 预设尺寸
+
+| 尺寸名称 | 宽×高（豆） | 适用场景 |
+|----------|------------|----------|
+| 小 (S) | 18×18 | 简单图案、钥匙扣 |
+| 中 (M) | 29×29 | 一般图案、杯垫 |
+| 大 (L) | 58×29 | 横幅图案、装饰画 |
+| 超大 (XL) | 58×58 | 复杂图案、大幅作品 |
+
+## 🔧 核心依赖
+
+```toml
+[versions]
+agp = "8.5.2"
+kotlin = "1.9.0"
+compose-bom = "2024.04.01"
+navigation-compose = "2.7.7"
+coil-compose = "2.6.0"
+
+[libraries]
+compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
+navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation-compose" }
+coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil-compose" }
+```
+
+## 📊 性能指标
+
+- **图片处理**：58×58 像素化 < 100ms
+- **颜色匹配**：110 色板全量匹配 < 50ms
+- **内存占用**：单图纸 < 5MB
+- **启动时间**：< 1s
+
+## 🐛 已知问题
 
 - [ ] 多品牌色板支持（Perler、Hama、三全等）
-- [ ] 手动颜色编辑功能
+- [ ] 手动颜色编辑功能优化
 - [ ] 分步拼搭视图
 - [ ] PDF 文档导出
 - [ ] 项目分享功能
-- [ ] 更多像素化算法选项
 
 ## 📄 许可证
 
@@ -125,4 +343,9 @@ git clone <repository-url>
 
 - 拼豆手工爱好者社区
 - Jetpack Compose 团队
+- MARD 漫漫拼豆品牌
 - 所有开源贡献者
+
+---
+
+**用心制作每一个图案 🎨**

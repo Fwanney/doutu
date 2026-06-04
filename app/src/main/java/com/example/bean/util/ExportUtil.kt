@@ -42,7 +42,7 @@ object ExportUtil {
     }
 
     /**
-     * 创建图纸 Bitmap（支持色号显示）
+     * 创建图纸 Bitmap（支持色号显示和四边坐标序号）
      */
     fun createPatternBitmap(
         pattern: Pattern,
@@ -50,11 +50,12 @@ object ExportUtil {
         cellSize: Int = 30,
         showColorId: Boolean = true
     ): Bitmap {
-        // 增加边距用于显示标题和统计
+        // 增加边距用于显示标题、统计和四边坐标
         val margin = 40
+        val coordSize = (cellSize * 0.8f).toInt()  // 坐标区域大小
         val statsHeight = 200
-        val width = pattern.width * cellSize + margin * 2
-        val height = pattern.height * cellSize + margin * 2 + statsHeight
+        val width = pattern.width * cellSize + margin * 2 + coordSize * 2  // 左右两边坐标
+        val height = pattern.height * cellSize + margin * 2 + statsHeight + coordSize * 2  // 上下两边坐标
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
@@ -95,7 +96,44 @@ object ExportUtil {
             isFakeBoldText = true
         }
 
-        val gridStartY = margin + 30
+        // 坐标文字画笔
+        val coordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#4A6FA5")  // OxfordBlue
+            textSize = coordSize * 0.5f
+            textAlign = Paint.Align.CENTER
+            isFakeBoldText = true
+        }
+
+        val gridStartY = margin + 30 + coordSize
+        val gridStartX = margin + coordSize
+
+        // 绘制顶部列坐标（1, 2, 3, ...）
+        for (x in 0 until pattern.width) {
+            val coordX = gridStartX + x * cellSize + cellSize / 2f
+            val coordY = gridStartY - coordSize * 0.2f
+            canvas.drawText("${x + 1}", coordX, coordY, coordPaint)
+        }
+
+        // 绘制底部列坐标（1, 2, 3, ...）
+        for (x in 0 until pattern.width) {
+            val coordX = gridStartX + x * cellSize + cellSize / 2f
+            val coordY = gridStartY + pattern.height * cellSize + coordSize * 0.7f
+            canvas.drawText("${x + 1}", coordX, coordY, coordPaint)
+        }
+
+        // 绘制左侧行坐标（1, 2, 3, ...）
+        for (y in 0 until pattern.height) {
+            val coordX = gridStartX - coordSize * 0.3f
+            val coordY = gridStartY + y * cellSize + cellSize / 2f + coordSize * 0.15f
+            canvas.drawText("${y + 1}", coordX, coordY, coordPaint)
+        }
+
+        // 绘制右侧行坐标（1, 2, 3, ...）
+        for (y in 0 until pattern.height) {
+            val coordX = gridStartX + pattern.width * cellSize + coordSize * 0.3f
+            val coordY = gridStartY + y * cellSize + cellSize / 2f + coordSize * 0.15f
+            canvas.drawText("${y + 1}", coordX, coordY, coordPaint)
+        }
 
         // 绘制每个豆子
         for (y in 0 until pattern.height) {
@@ -106,7 +144,7 @@ object ExportUtil {
                 if (color != null) {
                     val cellColor = android.graphics.Color.parseColor(color.hex)
                     paint.color = cellColor
-                    val left = margin + x * cellSize.toFloat()
+                    val left = gridStartX + x * cellSize.toFloat()
                     val top = gridStartY + y * cellSize.toFloat()
                     val right = left + cellSize
                     val bottom = top + cellSize
@@ -139,7 +177,7 @@ object ExportUtil {
         }
 
         // 绘制颜色统计
-        val statsStartY = gridStartY + pattern.height * cellSize + 20
+        val statsStartY = gridStartY + pattern.height * cellSize + coordSize + 20
         val statsTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#2C3E50")
             textSize = 28f

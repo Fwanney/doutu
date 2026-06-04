@@ -485,90 +485,151 @@ private fun PatternGridArea(
             .fillMaxSize()
             .background(Color(0xFFF5F5F5))
         ) {
-            // 自适应格子大小
-            val maxCellWidth = size.width / pattern.width
-            val maxCellHeight = size.height / pattern.height
+            // 自适应格子大小（留出四边坐标空间）
+            val maxCellWidth = size.width / (pattern.width + 2)  // +2 for left and right coordinates
+            val maxCellHeight = size.height / (pattern.height + 2)  // +2 for top and bottom coordinates
             val baseCellSize = minOf(maxCellWidth, maxCellHeight, 30f)
             val cellSizePx = baseCellSize * scale
 
             val gridWidth = pattern.width * cellSizePx
             val gridHeight = pattern.height * cellSizePx
 
-            val startX = (size.width - gridWidth) / 2 + offsetX
-            val startY = (size.height - gridHeight) / 2 + offsetY
+            // 坐标区域大小
+            val coordSize = cellSizePx * 0.8f
 
-                // 绘制背景
-                drawRect(
-                    color = Color.White,
-                    topLeft = Offset(startX, startY),
-                    size = Size(gridWidth, gridHeight)
+            // 网格起始位置（留出四边坐标空间）
+            val startX = (size.width - gridWidth - coordSize * 2) / 2 + offsetX + coordSize
+            val startY = (size.height - gridHeight - coordSize * 2) / 2 + offsetY + coordSize
+
+            // 绘制背景
+            drawRect(
+                color = Color.White,
+                topLeft = Offset(startX, startY),
+                size = Size(gridWidth, gridHeight)
+            )
+
+            // 绘制坐标数字的画笔
+            val coordPaint = android.graphics.Paint().apply {
+                color = android.graphics.Color.parseColor("#4A6FA5")  // OxfordBlue
+                textSize = coordSize * 0.5f
+                textAlign = android.graphics.Paint.Align.CENTER
+                isAntiAlias = true
+                isFakeBoldText = true
+            }
+
+            // 绘制顶部列坐标（1, 2, 3, ...）
+            for (x in 0 until pattern.width) {
+                val coordX = startX + x * cellSizePx + cellSizePx / 2
+                val coordY = startY - coordSize * 0.2f
+                drawContext.canvas.nativeCanvas.drawText(
+                    "${x + 1}",
+                    coordX,
+                    coordY,
+                    coordPaint
                 )
+            }
 
-                // 绘制每个格子
-                for (y in 0 until pattern.height) {
-                    for (x in 0 until pattern.width) {
-                        val colorId = currentGrid[y][x]
-                        val beadColor = artkalPalette.findColorById(colorId)
-                        val cellColor = try {
-                            Color(android.graphics.Color.parseColor(beadColor?.hex ?: "#FFFFFF"))
-                        } catch (e: Exception) {
-                            Color.White
-                        }
+            // 绘制底部列坐标（1, 2, 3, ...）
+            for (x in 0 until pattern.width) {
+                val coordX = startX + x * cellSizePx + cellSizePx / 2
+                val coordY = startY + gridHeight + coordSize * 0.7f
+                drawContext.canvas.nativeCanvas.drawText(
+                    "${x + 1}",
+                    coordX,
+                    coordY,
+                    coordPaint
+                )
+            }
 
-                        val cellX = startX + x * cellSizePx
-                        val cellY = startY + y * cellSizePx
+            // 绘制左侧行坐标（1, 2, 3, ...）
+            for (y in 0 until pattern.height) {
+                val coordX = startX - coordSize * 0.3f
+                val coordY = startY + y * cellSizePx + cellSizePx / 2 + coordSize * 0.15f
+                drawContext.canvas.nativeCanvas.drawText(
+                    "${y + 1}",
+                    coordX,
+                    coordY,
+                    coordPaint
+                )
+            }
 
-                        drawRect(
-                            color = cellColor,
-                            topLeft = Offset(cellX + 0.5f, cellY + 0.5f),
-                            size = Size(cellSizePx - 1, cellSizePx - 1)
-                        )
+            // 绘制右侧行坐标（1, 2, 3, ...）
+            for (y in 0 until pattern.height) {
+                val coordX = startX + gridWidth + coordSize * 0.3f
+                val coordY = startY + y * cellSizePx + cellSizePx / 2 + coordSize * 0.15f
+                drawContext.canvas.nativeCanvas.drawText(
+                    "${y + 1}",
+                    coordX,
+                    coordY,
+                    coordPaint
+                )
+            }
 
-                        // 绘制色号
-                        if (showColorId && cellSizePx > 18) {
-                            val displayId = ArtkalPalette.formatColorId(colorId)
-                            drawContext.canvas.nativeCanvas.apply {
-                                val paint = android.graphics.Paint().apply {
-                                    color = if (isLightColor(cellColor)) {
-                                        android.graphics.Color.BLACK
-                                    } else {
-                                        android.graphics.Color.WHITE
-                                    }
-                                    textSize = cellSizePx * 0.35f
-                                    textAlign = android.graphics.Paint.Align.CENTER
-                                    isAntiAlias = true
+            // 绘制每个格子
+            for (y in 0 until pattern.height) {
+                for (x in 0 until pattern.width) {
+                    val colorId = currentGrid[y][x]
+                    val beadColor = artkalPalette.findColorById(colorId)
+                    val cellColor = try {
+                        Color(android.graphics.Color.parseColor(beadColor?.hex ?: "#FFFFFF"))
+                    } catch (e: Exception) {
+                        Color.White
+                    }
+
+                    val cellX = startX + x * cellSizePx
+                    val cellY = startY + y * cellSizePx
+
+                    drawRect(
+                        color = cellColor,
+                        topLeft = Offset(cellX + 0.5f, cellY + 0.5f),
+                        size = Size(cellSizePx - 1, cellSizePx - 1)
+                    )
+
+                    // 绘制色号
+                    if (showColorId && cellSizePx > 18) {
+                        val displayId = ArtkalPalette.formatColorId(colorId)
+                        drawContext.canvas.nativeCanvas.apply {
+                            val paint = android.graphics.Paint().apply {
+                                color = if (isLightColor(cellColor)) {
+                                    android.graphics.Color.BLACK
+                                } else {
+                                    android.graphics.Color.WHITE
                                 }
-                                drawText(
-                                    displayId,
-                                    cellX + cellSizePx / 2,
-                                    cellY + cellSizePx / 2 + cellSizePx * 0.12f,
-                                    paint
-                                )
+                                textSize = cellSizePx * 0.35f
+                                textAlign = android.graphics.Paint.Align.CENTER
+                                isAntiAlias = true
                             }
+                            drawText(
+                                displayId,
+                                cellX + cellSizePx / 2,
+                                cellY + cellSizePx / 2 + cellSizePx * 0.12f,
+                                paint
+                            )
                         }
                     }
                 }
+            }
 
-                // 绘制网格线
-                val gridPaint = android.graphics.Paint().apply {
-                    color = android.graphics.Color.parseColor("#E0E0E0")
-                    strokeWidth = 0.5f
-                    style = android.graphics.Paint.Style.STROKE
+            // 绘制网格线
+            val gridPaint = android.graphics.Paint().apply {
+                color = android.graphics.Color.parseColor("#E0E0E0")
+                strokeWidth = 0.5f
+                style = android.graphics.Paint.Style.STROKE
+            }
+
+            drawContext.canvas.nativeCanvas.apply {
+                for (x in 0..pattern.width) {
+                    val lineX = startX + x * cellSizePx
+                    drawLine(lineX, startY, lineX, startY + gridHeight, gridPaint)
                 }
-
-                drawContext.canvas.nativeCanvas.apply {
-                    for (x in 0..pattern.width) {
-                        val lineX = startX + x * cellSizePx
-                        drawLine(lineX, startY, lineX, startY + gridHeight, gridPaint)
-                    }
-                    for (y in 0..pattern.height) {
-                        val lineY = startY + y * cellSizePx
-                        drawLine(startX, lineY, startX + gridWidth, lineY, gridPaint)
-                    }
+                for (y in 0..pattern.height) {
+                    val lineY = startY + y * cellSizePx
+                    drawLine(startX, lineY, startX + gridWidth, lineY, gridPaint)
                 }
             }
         }
     }
+}
 
 
 @Composable

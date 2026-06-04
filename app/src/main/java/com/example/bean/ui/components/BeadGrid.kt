@@ -33,7 +33,7 @@ import com.example.bean.domain.model.Palette
 import kotlin.math.roundToInt
 
 /**
- * 拼豆网格渲染组件 - 完整实现
+ * 拼豆网格渲染组件 - 完整实现（带四边坐标序号）
  */
 @Composable
 fun BeadGrid(
@@ -64,12 +64,13 @@ fun BeadGrid(
                 .offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
         ) {
             val cellSizePx = cellSize.toPx() * scale
+            val coordSize = cellSizePx * 0.8f  // 坐标区域大小
             val gridWidth = pattern.width * cellSizePx
             val gridHeight = pattern.height * cellSizePx
 
-            // 居中偏移
-            val startX = (size.width - gridWidth) / 2
-            val startY = (size.height - gridHeight) / 2
+            // 居中偏移（留出四边坐标空间）
+            val startX = (size.width - gridWidth - coordSize * 2) / 2 + coordSize
+            val startY = (size.height - gridHeight - coordSize * 2) / 2 + coordSize
 
             // 绘制背景
             drawRect(
@@ -77,6 +78,63 @@ fun BeadGrid(
                 topLeft = Offset(startX, startY),
                 size = Size(gridWidth, gridHeight)
             )
+
+            // 绘制坐标数字的画笔
+            val coordPaint = android.graphics.Paint().apply {
+                color = android.graphics.Color.parseColor("#4A6FA5")  // OxfordBlue
+                textSize = coordSize * 0.5f
+                textAlign = android.graphics.Paint.Align.CENTER
+                isAntiAlias = true
+                isFakeBoldText = true
+            }
+
+            // 绘制顶部列坐标（1, 2, 3, ...）
+            for (x in 0 until pattern.width) {
+                val coordX = startX + x * cellSizePx + cellSizePx / 2
+                val coordY = startY - coordSize * 0.2f
+                drawContext.canvas.nativeCanvas.drawText(
+                    "${x + 1}",
+                    coordX,
+                    coordY,
+                    coordPaint
+                )
+            }
+
+            // 绘制底部列坐标（1, 2, 3, ...）
+            for (x in 0 until pattern.width) {
+                val coordX = startX + x * cellSizePx + cellSizePx / 2
+                val coordY = startY + gridHeight + coordSize * 0.7f
+                drawContext.canvas.nativeCanvas.drawText(
+                    "${x + 1}",
+                    coordX,
+                    coordY,
+                    coordPaint
+                )
+            }
+
+            // 绘制左侧行坐标（1, 2, 3, ...）
+            for (y in 0 until pattern.height) {
+                val coordX = startX - coordSize * 0.3f
+                val coordY = startY + y * cellSizePx + cellSizePx / 2 + coordSize * 0.15f
+                drawContext.canvas.nativeCanvas.drawText(
+                    "${y + 1}",
+                    coordX,
+                    coordY,
+                    coordPaint
+                )
+            }
+
+            // 绘制右侧行坐标（1, 2, 3, ...）
+            for (y in 0 until pattern.height) {
+                val coordX = startX + gridWidth + coordSize * 0.3f
+                val coordY = startY + y * cellSizePx + cellSizePx / 2 + coordSize * 0.15f
+                drawContext.canvas.nativeCanvas.drawText(
+                    "${y + 1}",
+                    coordX,
+                    coordY,
+                    coordPaint
+                )
+            }
 
             // 绘制每个豆子
             for (y in 0 until pattern.height) {
